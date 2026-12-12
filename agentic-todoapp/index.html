@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Todo App — Manual & Agentic</title>
+  <style>
+    :root { --bg: #f6f7fb; --card: #ffffff; --border: #e2e8f0; --text: #0f172a; --muted: #64748b; --accent: #2563eb; --danger: #dc2626; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); display: grid; place-items: start center; padding: 32px 16px; }
+    .app { width: 100%; max-width: 560px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; box-shadow: 0 6px 24px rgba(15,23,42,0.06); }
+    h1 { margin: 0 0 14px; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .tab { flex: 1; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; cursor: pointer; font-weight: 600; color: var(--muted); }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .row { display: flex; gap: 8px; margin-bottom: 14px; }
+    input[type="text"] { flex: 1; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; }
+    button.primary { padding: 10px 14px; border: none; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+    button.primary:disabled { opacity: 0.6; cursor: wait; }
+    ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+    li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
+    li .id { font-size: 0.78rem; color: var(--muted); min-width: 24px; }
+    li .text { flex: 1; word-break: break-word; }
+    li.done .text { text-decoration: line-through; color: var(--muted); }
+    button.ghost { border: none; background: transparent; cursor: pointer; font-size: 0.85rem; padding: 4px 6px; border-radius: 6px; color: var(--muted); }
+    button.ghost:hover { background: #f1f5f9; }
+    button.danger { color: var(--danger); }
+    .empty { text-align: center; color: var(--muted); padding: 18px 0; font-size: 0.92rem; }
+    .reply { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.9rem; white-space: pre-wrap; }
+    .tools { margin-top: 6px; font-size: 0.78rem; color: var(--muted); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .chip { font-size: 0.78rem; padding: 4px 8px; border-radius: 999px; border: 1px solid var(--border); background: #f8fafc; cursor: pointer; color: var(--muted); }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+    .hidden { display: none; }
+    .meta { margin-top: 12px; font-size: 0.78rem; color: var(--muted); text-align: right; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>Todo App</h1>
+
+    <div class="tabs">
+      <button class="tab active" id="tab-manual" onclick="switchTab('manual')">Manual Mode</button>
+      <button class="tab" id="tab-agent" onclick="switchTab('agent')">Agentic Mode (Prompt)</button>
+    </div>
+
+    <!-- Manual Tab -->
+    <section id="panel-manual">
+      <form class="row" onsubmit="handleManualAdd(event)">
+        <input id="manual-input" type="text" placeholder="Type a new todo..." autocomplete="off" />
+        <button class="primary" type="submit">Add</button>
+      </form>
+      <ul id="manual-list"></ul>
+    </section>
+
+    <!-- Agentic Tab -->
+    <section id="panel-agent" class="hidden">
+      <form class="row" onsubmit="handleAgentSubmit(event)">
+        <input id="agent-input" type="text" placeholder="e.g. Add buy milk, mark #1 done, delete #2..." autocomplete="off" />
+        <button class="primary" id="agent-btn" type="submit">Run</button>
+      </form>
+      <div class="chips">
+        <button class="chip" type="button" onclick="usePrompt('Add buy groceries and finish homework')">+ Add two tasks</button>
+        <button class="chip" type="button" onclick="usePrompt('Mark buy groceries as done')">✓ Mark done</button>
+        <button class="chip" type="button" onclick="usePrompt('Rename finish homework to submit math assignment')">✎ Update task</button>
+        <button class="chip" type="button" onclick="usePrompt('Delete all completed todos')">✕ Delete completed</button>
+      </div>
+      <div id="agent-reply" class="reply hidden"></div>
+      <ul id="agent-list"></ul>
+    </section>
+
+    <div class="meta">Stored in browser <code>localStorage</code> • Synced across both tabs</div>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "agentic_todos_v1";
+
+    function loadTodos() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveTodos(todos) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+      render();
+    }
+
+    function switchTab(mode) {
+      document.getElementById("tab-manual").classList.toggle("active", mode === "manual");
+      document.getElementById("tab-agent").classList.toggle("active", mode === "agent");
+      document.getElementById("panel-manual").classList.toggle("hidden", mode !== "manual");
+      document.getElementById("panel-agent").classList.toggle("hidden", mode !== "agent");
+      render();
+    }
+
+    function handleManualAdd(e) {
+      e.preventDefault();
+      const input = document.getElementById("manual-input");
+      const text = input.value.trim();
+      if (!text) return;
+      const todos = loadTodos();
+      const nextId = todos.reduce((m, t) => Math.max(m, t.id), 0) + 1;
+      todos.push({ id: nextId, text, done: false });
+      input.value = "";
+      saveTodos(todos);
+    }
+
+    function toggleTodo(id) {
+      const todos = loadTodos().map(t => t.id === id ? { ...t, done: !t.done } : t);
+      saveTodos(todos);
+    }
+
+    function deleteTodo(id) {
+      const todos = loadTodos().filter(t => t.id !== id);
+      saveTodos(todos);
+    }
+
+    function usePrompt(text) {
+      const input = document.getElementById("agent-input");
+      input.value = text;
+      input.focus();
+    }
+
+    async function handleAgentSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById("agent-input");
+      const btn = document.getElementById("agent-btn");
+      const replyBox = document.getElementById("agent-reply");
+      const prompt = input.value.trim();
+      if (!prompt) return;
+
+      btn.disabled = true;
+      btn.textContent = "Running...";
+      replyBox.classList.remove("hidden");
+      replyBox.textContent = "Agent is thinking and calling tools...";
+
+      try {
+        const res = await fetch("/api/agent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, todos: loadTodos() }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Request failed");
+
+        saveTodos(data.todos);
+        input.value = "";
+
+        replyBox.innerHTML = "";
+        const msg = document.createElement("div");
+        msg.textContent = data.reply || "Done.";
+        replyBox.appendChild(msg);
+
+        if (data.tool_calls && data.tool_calls.length) {
+          const toolsDiv = document.createElement("div");
+          toolsDiv.className = "tools";
+          toolsDiv.textContent = "Tools called: " + data.tool_calls
+            .map(tc => `${tc.name}(${JSON.stringify(tc.args)})`)
+            .join(" -> ");
+          replyBox.appendChild(toolsDiv);
+        }
+      } catch (err) {
+        replyBox.textContent = "Error: " + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run";
+      }
+    }
+
+    function renderList(el, todos, interactive) {
+      el.innerHTML = "";
+      if (!todos.length) {
+        el.innerHTML = '<li class="empty">No todos yet.</li>';
+        return;
+      }
+      for (const todo of todos) {
+        const li = document.createElement("li");
+        if (todo.done) li.className = "done";
+
+        const idSpan = document.createElement("span");
+        idSpan.className = "id";
+        idSpan.textContent = `#${todo.id}`;
+
+        const textSpan = document.createElement("span");
+        textSpan.className = "text";
+        textSpan.textContent = todo.text;
+
+        if (interactive) {
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = todo.done;
+          cb.onchange = () => toggleTodo(todo.id);
+
+          const del = document.createElement("button");
+          del.className = "ghost danger";
+          del.textContent = "Delete";
+          del.onclick = () => deleteTodo(todo.id);
+
+          li.append(cb, idSpan, textSpan, del);
+        } else {
+          const status = document.createElement("span");
+          status.textContent = todo.done ? "✓" : "○";
+          li.append(status, idSpan, textSpan);
+        }
+        el.appendChild(li);
+      }
+    }
+
+    function render() {
+      const todos = loadTodos();
+      renderList(document.getElementById("manual-list"), todos, true);
+      renderList(document.getElementById("agent-list"), todos, false);
+    }
+
+    render();
+  </script>
+</body>
+</html>
