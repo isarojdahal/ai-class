@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agentic Shop</title>
+  <style>
+    :root { --bg: #f6f7fb; --card: #ffffff; --border: #e2e8f0; --text: #0f172a; --muted: #64748b; --accent: #2563eb; --green: #16a34a; --danger: #dc2626; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+
+    /* Navbar */
+    header { position: sticky; top: 0; z-index: 20; background: var(--card); border-bottom: 1px solid var(--border); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { font-weight: 700; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .nav-right { display: flex; align-items: center; gap: 12px; }
+    .pill { font-size: 0.85rem; padding: 6px 10px; border-radius: 999px; background: #f1f5f9; color: var(--text); font-weight: 600; }
+    .chat-toggle { padding: 8px 14px; border: none; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+    .chat-toggle:hover { filter: brightness(0.95); }
+
+    /* Layout */
+    .container { max-width: 1080px; margin: 24px auto; padding: 0 20px; display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 820px) { .container { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; box-shadow: 0 4px 18px rgba(15,23,42,0.04); }
+    h2 { margin: 0 0 14px; font-size: 1.05rem; }
+
+    /* Products */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+    .product { border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+    .emoji { font-size: 1.9rem; }
+    .cat { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .pname { font-weight: 600; font-size: 0.95rem; }
+    .price { font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+    button.primary { padding: 8px 12px; border: none; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; width: 100%; }
+    button.primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.pay { background: var(--green); }
+
+    /* Quantity stepper */
+    .stepper { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .stepper button { border: none; background: #f8fafc; width: 32px; height: 32px; font-size: 1rem; font-weight: 700; cursor: pointer; }
+    .stepper button:hover { background: #e2e8f0; }
+    .stepper span { font-weight: 600; font-size: 0.9rem; padding: 0 8px; }
+
+    /* Cart & Orders */
+    .cart-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .cart-item:last-child { border-bottom: none; }
+    .cart-info { flex: 1; }
+    .cart-info small { color: var(--muted); display: block; }
+    .remove-btn { border: none; background: transparent; color: var(--danger); cursor: pointer; font-size: 0.85rem; }
+    .total-row { display: flex; justify-content: space-between; font-weight: 700; font-size: 1.05rem; margin: 14px 0; padding-top: 10px; border-top: 1px solid var(--border); }
+    .checkout-form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    input, select { padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem; }
+    .empty { color: var(--muted); font-size: 0.9rem; padding: 12px 0; text-align: center; }
+    .order { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: 0.85rem; background: #f8fafc; }
+    .badge { display: inline-block; font-size: 0.72rem; padding: 2px 7px; border-radius: 999px; background: #dcfce7; color: #166534; font-weight: 600; }
+    .toast { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: #dcfce7; color: #166534; font-size: 0.85rem; }
+
+    /* Top-right Navbar AI Chat Drawer */
+    .chat-drawer { position: fixed; top: 64px; right: 20px; width: 370px; max-width: calc(100vw - 32px); height: 520px; max-height: calc(100vh - 84px); background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 14px 36px rgba(15,23,42,0.16); display: flex; flex-direction: column; z-index: 30; overflow: hidden; }
+    .chat-drawer.hidden { display: none; }
+    .chat-head { padding: 12px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; font-weight: 700; background: #f8fafc; }
+    .chat-head button { border: none; background: transparent; cursor: pointer; font-size: 1rem; color: var(--muted); }
+    .chat-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .msg { padding: 9px 12px; border-radius: 10px; font-size: 0.88rem; max-width: 90%; white-space: pre-wrap; }
+    .msg.user { align-self: flex-end; background: var(--accent); color: #fff; }
+    .msg.assistant { align-self: flex-start; background: #f1f5f9; color: var(--text); }
+    .msg .tools { margin-top: 6px; font-size: 0.73rem; color: var(--muted); border-top: 1px solid #cbd5e1; padding-top: 4px; }
+    .chips { padding: 6px 12px; display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--border); background: #fafafa; }
+    .chip { font-size: 0.74rem; padding: 4px 8px; border-radius: 999px; border: 1px solid var(--border); background: #fff; cursor: pointer; color: var(--muted); }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+    .chat-form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--border); }
+    .chat-form input { flex: 1; }
+    .chat-form button { width: auto; padding: 8px 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🛍️ Agentic Shop</div>
+    <div class="nav-right">
+      <span class="pill" id="nav-cart">Cart: 0 ($0.00)</span>
+      <button class="chat-toggle" onclick="toggleChat()">💬 AI Shop Chat</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Products -->
+    <section class="card">
+      <h2>Products</h2>
+      <div class="grid" id="product-grid"></div>
+    </section>
+
+    <!-- Cart & Dummy Payment -->
+    <aside class="card">
+      <h2>Your Cart</h2>
+      <div id="cart-items"></div>
+      <div class="total-row">
+        <span>Total</span>
+        <span id="cart-total">$0.00</span>
+      </div>
+
+      <form class="checkout-form" onsubmit="handleManualPayment(event)">
+        <input id="customer-name" type="text" placeholder="Your name (optional)" />
+        <select id="payment-method">
+          <option value="Demo Card">Demo Card (•••• 4242)</option>
+          <option value="UPI Demo">UPI Demo</option>
+          <option value="Cash on Delivery">Cash on Delivery</option>
+        </select>
+        <button class="primary pay" id="pay-btn" type="submit">Confirm Payment (Dummy)</button>
+      </form>
+      <div id="pay-toast" class="toast" style="display:none"></div>
+
+      <h2 style="margin-top:22px">Recent Orders</h2>
+      <div id="orders-list"></div>
+    </aside>
+  </main>
+
+  <!-- Top-Right Navbar AI Chat Drawer -->
+  <section class="chat-drawer hidden" id="chat-drawer">
+    <div class="chat-head">
+      <span>🤖 AI Shopping Assistant</span>
+      <button onclick="toggleChat()" title="Close">✕</button>
+    </div>
+    <div class="chat-body" id="chat-body">
+      <div class="msg assistant">Hi! Tell me what you'd like to add, update, remove, or pay for — I'll use the store tools directly.</div>
+    </div>
+    <div class="chips">
+      <button class="chip" type="button" onclick="sendQuick('Add 2 Wireless Headphones and 1 Ceramic Coffee Mug')">+ Add 2 items</button>
+      <button class="chip" type="button" onclick="sendQuick('Change Wireless Headphones quantity to 1')">Update qty</button>
+      <button class="chip" type="button" onclick="sendQuick('Confirm payment using Demo Card for Alex')">Confirm payment</button>
+    </div>
+    <form class="chat-form" onsubmit="handleChatSubmit(event)">
+      <input id="chat-input" type="text" placeholder="Ask AI to manage cart or pay..." autocomplete="off" />
+      <button class="primary" id="chat-send" type="submit">Send</button>
+    </form>
+  </section>
+
+  <script>
+    const STORAGE_KEY = "agentic_ecommerce_v1";
+    let products = [];
+    let chatHistory = [];
+
+    function loadState() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        return { cart: parsed.cart || [], orders: parsed.orders || [] };
+      } catch {
+        return { cart: [], orders: [] };
+      }
+    }
+
+    function saveState(state) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      render();
+    }
+
+    function getProduct(id) {
+      return products.find(p => p.id === id);
+    }
+
+    function addToCart(productId, delta = 1) {
+      const state = loadState();
+      const existing = state.cart.find(c => c.product_id === productId);
+      if (existing) {
+        existing.qty += delta;
+        if (existing.qty <= 0) {
+          state.cart = state.cart.filter(c => c.product_id !== productId);
+        }
+      } else if (delta > 0) {
+        state.cart.push({ product_id: productId, qty: delta });
+      }
+      saveState(state);
+    }
+
+    function removeFromCart(productId) {
+      const state = loadState();
+      state.cart = state.cart.filter(c => c.product_id !== productId);
+      saveState(state);
+    }
+
+    function handleManualPayment(e) {
+      e.preventDefault();
+      const state = loadState();
+      if (!state.cart.length) return;
+
+      const items = state.cart.map(c => {
+        const p = getProduct(c.product_id);
+        return { product_id: p.id, name: p.name, price: p.price, qty: c.qty, subtotal: +(p.price * c.qty).toFixed(2) };
+      });
+      const total = +items.reduce((s, i) => s + i.subtotal, 0).toFixed(2);
+      const nextId = state.orders.reduce((m, o) => Math.max(m, o.id || 0), 1000) + 1;
+
+      const order = {
+        id: nextId,
+        customer_name: document.getElementById("customer-name").value.trim() || "Guest",
+        payment_method: document.getElementById("payment-method").value,
+        items,
+        total,
+        status: "Paid (Demo)",
+        created_at: new Date().toLocaleTimeString(),
+      };
+
+      state.orders.unshift(order);
+      state.cart = [];
+      saveState(state);
+
+      const toast = document.getElementById("pay-toast");
+      toast.textContent = `Order #${order.id} confirmed ($${order.total.toFixed(2)} via ${order.payment_method})!`;
+      toast.style.display = "block";
+      setTimeout(() => { toast.style.display = "none"; }, 4000);
+    }
+
+    function toggleChat() {
+      const drawer = document.getElementById("chat-drawer");
+      drawer.classList.toggle("hidden");
+      if (!drawer.classList.contains("hidden")) {
+        document.getElementById("chat-input").focus();
+      }
+    }
+
+    function sendQuick(text) {
+      document.getElementById("chat-input").value = text;
+      document.getElementById("chat-input").focus();
+    }
+
+    function appendChatMsg(role, text, toolCalls = []) {
+      const body = document.getElementById("chat-body");
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      if (toolCalls.length) {
+        const tools = document.createElement("div");
+        tools.className = "tools";
+        tools.textContent = "Tools: " + toolCalls.map(tc => `${tc.name}(${JSON.stringify(tc.args)})`).join(" -> ");
+        div.appendChild(tools);
+      }
+      body.appendChild(div);
+      body.scrollTop = body.scrollHeight;
+      return div;
+    }
+
+    async function handleChatSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById("chat-input");
+      const btn = document.getElementById("chat-send");
+      const prompt = input.value.trim();
+      if (!prompt) return;
+
+      appendChatMsg("user", prompt);
+      input.value = "";
+      btn.disabled = true;
+      const pending = appendChatMsg("assistant", "Thinking & calling tools...");
+
+      try {
+        const state = loadState();
+        const res = await fetch("/api/agent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, cart: state.cart, orders: state.orders, history: chatHistory }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Agent request failed");
+
+        pending.remove();
+        appendChatMsg("assistant", data.reply || "Done.", data.tool_calls || []);
+        chatHistory.push({ role: "user", content: prompt }, { role: "assistant", content: data.reply || "" });
+        saveState({ cart: data.cart, orders: data.orders });
+      } catch (err) {
+        pending.textContent = "Error: " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function render() {
+      const state = loadState();
+      const cartMap = Object.fromEntries(state.cart.map(c => [c.product_id, c.qty]));
+
+      // Products
+      const grid = document.getElementById("product-grid");
+      grid.innerHTML = "";
+      for (const p of products) {
+        const qty = cartMap[p.id] || 0;
+        const card = document.createElement("div");
+        card.className = "product";
+        card.innerHTML = `
+          <div class="emoji">${p.emoji}</div>
+          <div class="cat">${p.category}</div>
+          <div class="pname">${p.name}</div>
+          <div class="price">$${p.price.toFixed(2)}</div>
+        `;
+        if (qty > 0) {
+          const stepper = document.createElement("div");
+          stepper.className = "stepper";
+          stepper.innerHTML = `<button onclick="addToCart(${p.id}, -1)">−</button><span>${qty}</span><button onclick="addToCart(${p.id}, 1)">+</button>`;
+          card.appendChild(stepper);
+        } else {
+          const btn = document.createElement("button");
+          btn.className = "primary";
+          btn.textContent = "Add to Cart";
+          btn.onclick = () => addToCart(p.id, 1);
+          card.appendChild(btn);
+        }
+        grid.appendChild(card);
+      }
+
+      // Cart
+      const cartEl = document.getElementById("cart-items");
+      cartEl.innerHTML = "";
+      let total = 0;
+      let count = 0;
+      if (!state.cart.length) {
+        cartEl.innerHTML = '<div class="empty">Your cart is empty.</div>';
+      } else {
+        for (const item of state.cart) {
+          const p = getProduct(item.product_id);
+          if (!p) continue;
+          const subtotal = p.price * item.qty;
+          total += subtotal;
+          count += item.qty;
+          const row = document.createElement("div");
+          row.className = "cart-item";
+          row.innerHTML = `
+            <div class="cart-info">
+              <strong>${p.emoji} ${p.name}</strong>
+              <small>$${p.price.toFixed(2)} × ${item.qty} = $${subtotal.toFixed(2)}</small>
+            </div>
+            <div class="stepper">
+              <button onclick="addToCart(${p.id}, -1)">−</button>
+              <span>${item.qty}</span>
+              <button onclick="addToCart(${p.id}, 1)">+</button>
+            </div>
+            <button class="remove-btn" onclick="removeFromCart(${p.id})" title="Remove">✕</button>
+          `;
+          cartEl.appendChild(row);
+        }
+      }
+
+      document.getElementById("cart-total").textContent = `$${total.toFixed(2)}`;
+      document.getElementById("nav-cart").textContent = `Cart: ${count} ($${total.toFixed(2)})`;
+      document.getElementById("pay-btn").disabled = !state.cart.length;
+
+      // Orders
+      const ordersEl = document.getElementById("orders-list");
+      ordersEl.innerHTML = "";
+      if (!state.orders.length) {
+        ordersEl.innerHTML = '<div class="empty">No orders confirmed yet.</div>';
+      } else {
+        for (const o of state.orders) {
+          const div = document.createElement("div");
+          div.className = "order";
+          const summary = (o.items || []).map(i => `${i.qty}× ${i.name}`).join(", ");
+          div.innerHTML = `
+            <div><strong>Order #${o.id}</strong> <span class="badge">${o.status}</span></div>
+            <div style="margin:4px 0">${summary}</div>
+            <div style="color:var(--muted)">$${Number(o.total).toFixed(2)} • ${o.payment_method} • ${o.customer_name} (${o.created_at || ""})</div>
+          `;
+          ordersEl.appendChild(div);
+        }
+      }
+    }
+
+    async function init() {
+      const res = await fetch("/api/products");
+      const data = await res.json();
+      products = data.products || [];
+      render();
+    }
+
+    init();
+  </script>
+</body>
+</html>
